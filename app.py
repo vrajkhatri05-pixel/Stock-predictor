@@ -78,7 +78,7 @@ def run(ticker):
 st.title("Stock Predictor")
 st.caption("A learning project. Not financial advice.")
 
-ticker = st.text_input("Ticker symbol", "AAPL").strip().upper()
+ticker = st.text_input("Ticker symbol", placeholder="Enter any ticker, e.g. TSLA").strip().upper()
 
 if st.button("Predict") and ticker:
     with st.spinner("Downloading data and training..."):
