@@ -4,3 +4,4 @@ matplotlib
 yfinance
 torch
 scikit-learn>=1.4
+streamlit
