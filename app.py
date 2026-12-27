@@ -31,13 +31,10 @@ def run(ticker):
         return None
     prices = df["Close"].values
 
-    # The model learns daily percentage changes, not prices
-    returns = prices[1:] / prices[:-1] - 1
-
     # Fit the scaler on training data only
-    train_size = int(0.8 * (len(returns) - SEQ_LENGTH + 1))
-    scaler = StandardScaler().fit(returns[:train_size + SEQ_LENGTH - 1])
-    scaled = scaler.transform(returns)
+    train_size = int(0.8 * (len(prices) - SEQ_LENGTH + 1))
+    scaler = StandardScaler().fit(prices[:train_size + SEQ_LENGTH - 1])
+    scaled = scaler.transform(prices)
 
     data = np.array([scaled[i:i + SEQ_LENGTH]
                      for i in range(len(scaled) - SEQ_LENGTH + 1)])
@@ -54,40 +51,34 @@ def run(ticker):
         loss.backward()
         optimizer.step()
 
-    def to_returns(t):
+    def to_dollars(t):
         return scaler.inverse_transform(t.cpu().numpy())
 
     last_days = torch.from_numpy(scaled[-(SEQ_LENGTH - 1):]).float()
     model.eval()
     with torch.no_grad():
-        test_pred = to_returns(model(X_test))
-        next_return = to_returns(model(last_days.unsqueeze(0).to(device)))
+        test_pred = to_dollars(model(X_test))
+        next_pred = to_dollars(model(last_days.unsqueeze(0).to(device)))
 
-    # Turn predicted changes back into prices
-    first_test_day = train_size + SEQ_LENGTH
-    previous = prices[first_test_day - 1:-1]
-    actual = prices[first_test_day:]
-    predicted = previous * (1 + test_pred)
-    next_pred = prices[-1, 0] * (1 + next_return[0, 0])
-
+    actual = to_dollars(y_test)
     chart = pd.DataFrame(
-        {"Actual": actual[:, 0], "Predicted": predicted[:, 0]},
-        index=df.index[first_test_day:],
+        {"Actual": actual[:, 0], "Predicted": test_pred[:, 0]},
+        index=df.index[SEQ_LENGTH - 1 + train_size:],
     )
     return {
         "chart": chart,
-        "model_rmse": root_mean_squared_error(actual, predicted),
-        "baseline_rmse": root_mean_squared_error(actual, previous),
+        "model_rmse": root_mean_squared_error(actual, test_pred),
+        "baseline_rmse": root_mean_squared_error(actual, to_dollars(X_test[:, -1])),
         "last_close": float(prices[-1, 0]),
         "last_date": df.index[-1].date(),
-        "next_pred": float(next_pred),
+        "next_pred": float(next_pred[0, 0]),
     }
 
 
 st.title("Stock Predictor")
 st.caption("A learning project. Not financial advice.")
 
-ticker = st.text_input("Ticker symbol", placeholder="Enter any ticker, e.g. TSLA").strip().upper()
+ticker = st.text_input("Ticker symbol", "AAPL").strip().upper()
 
 if st.button("Predict") and ticker:
     with st.spinner("Downloading data and training..."):
