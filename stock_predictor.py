@@ -110,3 +110,16 @@ plt.title(f"{ticker} test predictions")
 plt.ylabel("Price (USD)")
 plt.legend()
 plt.show()
+
+# Tomorrow's close
+last_days = torch.from_numpy(df['Close'].values[-(seq_length - 1):]).float()
+last_days = last_days.unsqueeze(0).to(device)   # shape: (1, 29, 1)
+
+model.eval()
+with torch.no_grad():
+    next_pred = to_dollars(model(last_days))
+
+last_close = to_dollars(last_days[:, -1])
+print(f"Last close: ${last_close[0, 0]:.2f}")
+print(f"Predicted next close: ${next_pred[0, 0]:.2f}")
+
